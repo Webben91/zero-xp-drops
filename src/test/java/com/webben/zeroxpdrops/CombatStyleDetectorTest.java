@@ -23,9 +23,9 @@ public class CombatStyleDetectorTest
 	}
 
 	@Test
-	public void ignoresMagicWeapons()
+	public void identifiesMagicWeapons()
 	{
-		assertEquals(MissType.UNSUPPORTED, CombatStyleDetector.fromEquipment(ItemEquipmentStats.builder()
+		assertEquals(MissType.MAGIC, CombatStyleDetector.fromEquipment(ItemEquipmentStats.builder()
 			.amagic(25).mdmg(10f).build()));
 	}
 }

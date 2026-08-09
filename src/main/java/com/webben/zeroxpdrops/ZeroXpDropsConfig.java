@@ -82,10 +82,44 @@ public interface ZeroXpDropsConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showMagic",
+		name = "Magic misses",
+		description = "Show the overlay for powered staves and other magic attacks",
+		position = 6
+	)
+	default boolean showMagic()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "fadeDirection",
+		name = "Movement",
+		description = "Move the text up or down while it fades",
+		position = 7
+	)
+	default FadeDirection fadeDirection()
+	{
+		return FadeDirection.UP;
+	}
+
+	@Range(min = 0, max = 150)
+	@ConfigItem(
+		keyName = "travelDistance",
+		name = "Travel distance",
+		description = "How many pixels the text moves during its animation",
+		position = 8
+	)
+	default int travelDistance()
+	{
+		return 42;
+	}
+
+	@ConfigItem(
 		keyName = "previewOverlay",
 		name = "Preview and move",
 		description = "Keep the overlay visible so it can be moved while holding Alt",
-		position = 6
+		position = 9
 	)
 	default boolean previewOverlay()
 	{

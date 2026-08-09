@@ -51,9 +51,8 @@ final class CombatStyleDetector
 		}
 		if (equipment.getAmagic() > meleeAccuracy && equipment.getAmagic() > equipment.getArange())
 		{
-			return MissType.UNSUPPORTED;
+			return MissType.MAGIC;
 		}
 		return MissType.MELEE;
 	}
 }
-

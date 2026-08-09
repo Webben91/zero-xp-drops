@@ -22,11 +22,15 @@ public class MissTypeTest
 	}
 
 	@Test
-	public void ignoresMagicHitpointsAndNonCombatSkills()
+	public void classifiesMagic()
 	{
-		assertEquals(MissType.UNSUPPORTED, MissType.fromSkill(Skill.MAGIC));
+		assertEquals(MissType.MAGIC, MissType.fromSkill(Skill.MAGIC));
+	}
+
+	@Test
+	public void ignoresHitpointsAndNonCombatSkills()
+	{
 		assertEquals(MissType.UNSUPPORTED, MissType.fromSkill(Skill.HITPOINTS));
 		assertEquals(MissType.UNSUPPORTED, MissType.fromSkill(Skill.SLAYER));
 	}
 }
-

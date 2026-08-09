@@ -6,6 +6,7 @@ enum MissType
 {
 	MELEE,
 	RANGED,
+	MAGIC,
 	UNSUPPORTED;
 
 	static MissType fromSkill(Skill skill)
@@ -14,6 +15,10 @@ enum MissType
 		{
 			return RANGED;
 		}
+		if (skill == Skill.MAGIC)
+		{
+			return MAGIC;
+		}
 		if (skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE)
 		{
 			return MELEE;
@@ -21,4 +26,3 @@ enum MissType
 		return UNSUPPORTED;
 	}
 }
-

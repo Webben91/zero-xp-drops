@@ -1,6 +1,6 @@
 # Zero XP Drops
 
-Zero XP Drops shows a movable combat overlay when a melee or ranged attack misses. The display can read `MISS` or `0`, and its colour, scale and visible duration are configurable.
+Zero XP Drops shows a movable combat overlay when a melee, ranged or magic attack misses. Powered staves are supported. The display can read `MISS` or `0`, and its colour, scale, visible duration, movement direction and travel distance are configurable.
 
 The plugin watches the local player's attack animation and checks whether the normal combat XP event follows. If no XP arrives, it displays the miss immediately instead of waiting for the zero hitsplat. RuneLite's fake XP-drop event remains as a compatibility fallback. The plugin does not send inputs, alter combat or replace XP-drop widgets, so it can run alongside Customizable XP Drops.
 

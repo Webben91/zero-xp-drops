@@ -40,6 +40,8 @@ public class ZeroXpDropsPlugin extends Plugin
 	private CombatStyleDetector combatStyleDetector;
 
 	private volatile long visibleUntilNanos;
+	private volatile long shownAtNanos;
+	private volatile int activeDurationMillis;
 	private int lastMissTick = Integer.MIN_VALUE;
 	private final AttackMissTracker attackMissTracker = new AttackMissTracker();
 
@@ -71,6 +73,11 @@ public class ZeroXpDropsPlugin extends Plugin
 		if (localPlayer == null || event.getActor() != localPlayer || localPlayer.getAnimation() == -1
 			|| !(localPlayer.getInteracting() instanceof NPC))
 		{
+			return;
+		}
+		if (DefensiveAnimationFilter.isDefensive(localPlayer.getAnimation()))
+		{
+			attackMissTracker.clear();
 			return;
 		}
 
@@ -135,18 +142,22 @@ public class ZeroXpDropsPlugin extends Plugin
 	private boolean isEnabled(MissType type)
 	{
 		return type == MissType.MELEE && config.showMelee()
-			|| type == MissType.RANGED && config.showRanged();
+			|| type == MissType.RANGED && config.showRanged()
+			|| type == MissType.MAGIC && config.showMagic();
 	}
 
 	private static boolean isCombatXp(Skill skill)
 	{
 		return skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE
-			|| skill == Skill.RANGED || skill == Skill.HITPOINTS;
+			|| skill == Skill.RANGED || skill == Skill.MAGIC || skill == Skill.HITPOINTS;
 	}
 
 	void showOverlay(int durationMillis)
 	{
-		visibleUntilNanos = System.nanoTime() + durationMillis * 1_000_000L;
+		long now = System.nanoTime();
+		shownAtNanos = now;
+		activeDurationMillis = Math.max(1, durationMillis);
+		visibleUntilNanos = now + activeDurationMillis * 1_000_000L;
 	}
 
 	long visibleMillisRemaining()
@@ -156,5 +167,15 @@ public class ZeroXpDropsPlugin extends Plugin
 			return Long.MAX_VALUE;
 		}
 		return Math.max(0L, (visibleUntilNanos - System.nanoTime()) / 1_000_000L);
+	}
+
+	double animationProgress()
+	{
+		if (config.previewOverlay())
+		{
+			return 0.0;
+		}
+		long elapsedNanos = Math.max(0L, System.nanoTime() - shownAtNanos);
+		return Math.max(0.0, Math.min(1.0, elapsedNanos / (activeDurationMillis * 1_000_000.0)));
 	}
 }

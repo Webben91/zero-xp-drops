@@ -44,12 +44,17 @@ final class ZeroXpDropOverlay extends Overlay
 		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		graphics.setFont(font);
 		FontMetrics metrics = graphics.getFontMetrics();
+		int travel = config.travelDistance();
 		int width = metrics.stringWidth(text) + PADDING * 2;
-		int height = metrics.getHeight() + PADDING * 2;
+		int height = metrics.getHeight() + travel + PADDING * 2;
 		int x = PADDING;
-		int y = PADDING + metrics.getAscent();
+		double progress = plugin.animationProgress();
+		int travelled = (int) Math.round(progress * travel);
+		int yOffset = config.fadeDirection() == FadeDirection.UP ? travel - travelled : travelled;
+		int y = PADDING + yOffset + metrics.getAscent();
 
-		float fade = Math.min(1f, remaining / 180f);
+		double fadeStart = 0.60;
+		float fade = progress <= fadeStart ? 1f : (float) ((1.0 - progress) / (1.0 - fadeStart));
 		Color configured = config.textColor();
 		Color textColor = new Color(configured.getRed(), configured.getGreen(), configured.getBlue(),
 			Math.max(0, Math.min(255, Math.round(configured.getAlpha() * fade))));
@@ -63,4 +68,3 @@ final class ZeroXpDropOverlay extends Overlay
 		return new Dimension(width, height);
 	}
 }
-
