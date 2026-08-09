@@ -44,6 +44,7 @@ public class ZeroXpDropsPlugin extends Plugin
 	private volatile int activeDurationMillis;
 	private int lastMissTick = Integer.MIN_VALUE;
 	private final AttackMissTracker attackMissTracker = new AttackMissTracker();
+	private final IncomingHitGuard incomingHitGuard = new IncomingHitGuard();
 
 	@Provides
 	ZeroXpDropsConfig provideConfig(ConfigManager configManager)
@@ -64,6 +65,7 @@ public class ZeroXpDropsPlugin extends Plugin
 		visibleUntilNanos = 0L;
 		lastMissTick = Integer.MIN_VALUE;
 		attackMissTracker.clear();
+		incomingHitGuard.clear();
 	}
 
 	@Subscribe
@@ -75,7 +77,8 @@ public class ZeroXpDropsPlugin extends Plugin
 		{
 			return;
 		}
-		if (DefensiveAnimationFilter.isDefensive(localPlayer.getAnimation()))
+		if (DefensiveAnimationFilter.isDefensive(localPlayer.getAnimation())
+			|| incomingHitGuard.isIncomingAnimation(localPlayer.getAnimation(), client.getGameCycle()))
 		{
 			attackMissTracker.clear();
 			return;
@@ -102,7 +105,9 @@ public class ZeroXpDropsPlugin extends Plugin
 	{
 		if (event.getActor() == client.getLocalPlayer())
 		{
-			// A defensive animation is not one of our attacks.
+			Player localPlayer = client.getLocalPlayer();
+			incomingHitGuard.record(localPlayer == null ? -1 : localPlayer.getAnimation(), client.getGameCycle());
+			// Incoming hits may report their defensive animation either before or after this event.
 			attackMissTracker.clear();
 		}
 	}
