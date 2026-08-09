@@ -19,8 +19,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
 	name = "Zero XP Drops",
-	description = "Shows a customizable MISS or 0 when a melee or ranged attack misses",
-	tags = {"xp", "experience", "miss", "combat", "melee", "ranged", "overlay"}
+	description = "Shows MISS or 0 when an attack gives no combat XP",
+	tags = {"xp", "experience", "miss", "combat", "melee", "ranged", "magic", "overlay"}
 )
 public class ZeroXpDropsPlugin extends Plugin
 {
