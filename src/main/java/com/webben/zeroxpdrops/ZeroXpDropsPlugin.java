@@ -3,7 +3,14 @@ package com.webben.zeroxpdrops;
 import com.google.inject.Provides;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.NPC;
+import net.runelite.api.Player;
+import net.runelite.api.Skill;
+import net.runelite.api.events.AnimationChanged;
+import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.FakeXpDrop;
+import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.StatChanged;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
@@ -29,8 +36,12 @@ public class ZeroXpDropsPlugin extends Plugin
 	@Inject
 	private ZeroXpDropOverlay overlay;
 
+	@Inject
+	private CombatStyleDetector combatStyleDetector;
+
 	private volatile long visibleUntilNanos;
 	private int lastMissTick = Integer.MIN_VALUE;
+	private final AttackMissTracker attackMissTracker = new AttackMissTracker();
 
 	@Provides
 	ZeroXpDropsConfig provideConfig(ConfigManager configManager)
@@ -50,26 +61,87 @@ public class ZeroXpDropsPlugin extends Plugin
 		overlayManager.remove(overlay);
 		visibleUntilNanos = 0L;
 		lastMissTick = Integer.MIN_VALUE;
+		attackMissTracker.clear();
+	}
+
+	@Subscribe
+	public void onAnimationChanged(AnimationChanged event)
+	{
+		Player localPlayer = client.getLocalPlayer();
+		if (localPlayer == null || event.getActor() != localPlayer || localPlayer.getAnimation() == -1
+			|| !(localPlayer.getInteracting() instanceof NPC))
+		{
+			return;
+		}
+
+		MissType type = combatStyleDetector.currentType();
+		if (isEnabled(type))
+		{
+			attackMissTracker.arm(type, client.getGameCycle());
+		}
+	}
+
+	@Subscribe
+	public void onStatChanged(StatChanged event)
+	{
+		if (isCombatXp(event.getSkill()))
+		{
+			attackMissTracker.combatXpReceived();
+		}
+	}
+
+	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied event)
+	{
+		if (event.getActor() == client.getLocalPlayer())
+		{
+			// A defensive animation is not one of our attacks.
+			attackMissTracker.clear();
+		}
+	}
+
+	@Subscribe
+	public void onClientTick(ClientTick event)
+	{
+		MissType missed = attackMissTracker.poll(client.getGameCycle());
+		if (isEnabled(missed))
+		{
+			triggerMiss();
+		}
 	}
 
 	@Subscribe
 	public void onFakeXpDrop(FakeXpDrop event)
 	{
 		MissType type = MissType.fromSkill(event.getSkill());
-		if (type == MissType.UNSUPPORTED
-			|| type == MissType.MELEE && !config.showMelee()
-			|| type == MissType.RANGED && !config.showRanged())
+		if (!isEnabled(type))
 		{
 			return;
 		}
+		attackMissTracker.clear();
+		triggerMiss();
+	}
 
+	private void triggerMiss()
+	{
 		int tick = client.getTickCount();
-		if (tick == lastMissTick)
+		if (tick != lastMissTick)
 		{
-			return;
+			lastMissTick = tick;
+			showOverlay(config.displayDuration());
 		}
-		lastMissTick = tick;
-		showOverlay(config.displayDuration());
+	}
+
+	private boolean isEnabled(MissType type)
+	{
+		return type == MissType.MELEE && config.showMelee()
+			|| type == MissType.RANGED && config.showRanged();
+	}
+
+	private static boolean isCombatXp(Skill skill)
+	{
+		return skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE
+			|| skill == Skill.RANGED || skill == Skill.HITPOINTS;
 	}
 
 	void showOverlay(int durationMillis)
