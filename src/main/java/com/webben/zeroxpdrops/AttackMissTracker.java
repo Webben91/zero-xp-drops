@@ -91,15 +91,6 @@ final class AttackMissTracker
 		return attack.resolve();
 	}
 
-	ResolvedAttack zeroHitsplat(Object target, MissType fallbackType, int currentCycle)
-	{
-		PendingAttack attack = removeFirstGroupForTarget(target);
-		rememberResolved(target, currentCycle);
-		return attack == null
-			? (isSupported(fallbackType) ? new ResolvedAttack(fallbackType, target) : null)
-			: attack.resolve();
-	}
-
 	void successfulHitsplat(Object target, int currentCycle)
 	{
 		lastSuccessfulTarget = target;

@@ -58,26 +58,14 @@ public class AttackMissTrackerTest
 	}
 
 	@Test
-	public void zeroHitsplatResolvesMatchingTarget()
-	{
-		AttackMissTracker tracker = new AttackMissTracker();
-		Object first = new Object();
-		Object second = new Object();
-		tracker.arm(MissType.MELEE, 10, 422, first);
-		tracker.arm(MissType.RANGED, 11, 5061, second);
-		assertEquals(MissType.RANGED, tracker.zeroHitsplat(second, MissType.MELEE, 20).getType());
-		assertEquals(1, tracker.size());
-	}
-
-	@Test
-	public void confirmedZeroRemovesDuplicateRecordsButKeepsNextAttack()
+	public void xpRemovesDuplicateRecordsButKeepsNextAttack()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
 		tracker.arm(MissType.RANGED, 10, 5061, target);
 		tracker.arm(MissType.RANGED, 12, 5061, target);
 		tracker.arm(MissType.RANGED, 70, 5061, target);
-		tracker.zeroHitsplat(target, MissType.RANGED, 38);
+		tracker.combatXpReceived(38);
 		assertEquals(1, tracker.size());
 	}
 
@@ -104,17 +92,6 @@ public class AttackMissTrackerTest
 		tracker.successfulHitsplat(target, 40);
 		assertNull(tracker.combatXpReceived(41));
 		assertEquals(1, tracker.size());
-	}
-
-	@Test
-	public void lateProjectileEventDoesNotRecreateConfirmedZero()
-	{
-		AttackMissTracker tracker = new AttackMissTracker();
-		Object target = new Object();
-		tracker.arm(MissType.MAGIC, 10, 1167, target);
-		tracker.zeroHitsplat(target, MissType.MAGIC, 35);
-		tracker.projectile(MissType.MAGIC, 36, 35, target);
-		assertEquals(0, tracker.size());
 	}
 
 	@Test

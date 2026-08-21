@@ -187,21 +187,10 @@ public class ZeroXpDropsPlugin extends Plugin
 				return;
 			}
 		}
-		else if (event.getHitsplat() != null && event.getHitsplat().isMine())
+		else if (event.getHitsplat() != null && event.getHitsplat().isMine()
+			&& event.getHitsplat().getAmount() > 0)
 		{
-			if (event.getHitsplat().getAmount() == 0)
-			{
-				AttackMissTracker.ResolvedAttack missed = attackMissTracker.zeroHitsplat(
-					event.getActor(), combatStyleDetector.currentType(), client.getGameCycle());
-				if (missed != null && isEnabled(missed.getType()))
-				{
-					triggerMiss((Actor) missed.getTarget());
-				}
-			}
-			else
-			{
-				attackMissTracker.successfulHitsplat(event.getActor(), client.getGameCycle());
-			}
+			attackMissTracker.successfulHitsplat(event.getActor(), client.getGameCycle());
 		}
 	}
 
