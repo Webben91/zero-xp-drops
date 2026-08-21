@@ -14,7 +14,6 @@ import net.runelite.api.Projectile;
 import net.runelite.api.Skill;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ClientTick;
-import net.runelite.api.events.FakeXpDrop;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.StatChanged;
@@ -218,19 +217,6 @@ public class ZeroXpDropsPlugin extends Plugin
 				triggerMiss((Actor) missed.getTarget());
 			}
 		}
-	}
-
-	@Subscribe
-	public void onFakeXpDrop(FakeXpDrop event)
-	{
-		MissType type = MissType.fromSkill(event.getSkill());
-		if (!isEnabled(type))
-		{
-			return;
-		}
-		attackMissTracker.clear();
-		Player localPlayer = client.getLocalPlayer();
-		triggerMiss(localPlayer == null ? null : localPlayer.getInteracting());
 	}
 
 	private void triggerMiss(Actor target)
