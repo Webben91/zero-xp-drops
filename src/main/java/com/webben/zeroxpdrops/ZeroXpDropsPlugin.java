@@ -18,6 +18,7 @@ import net.runelite.api.events.FakeXpDrop;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.StatChanged;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
@@ -59,7 +60,7 @@ public class ZeroXpDropsPlugin extends Plugin
 	private final Map<Projectile, Integer> trackedProjectiles = new IdentityHashMap<>();
 	private final Map<Skill, Integer> lastSkillXp = new EnumMap<>(Skill.class);
 	private int xpBatchCycle = Integer.MIN_VALUE;
-	private boolean xpBatchContainsSubFour;
+	private int xpBatchPrimaryXp;
 	private AttackMissTracker.ResolvedAttack xpBatchAttack;
 
 	@Provides
@@ -95,7 +96,7 @@ public class ZeroXpDropsPlugin extends Plugin
 		trackedProjectiles.clear();
 		lastSkillXp.clear();
 		xpBatchCycle = Integer.MIN_VALUE;
-		xpBatchContainsSubFour = false;
+		xpBatchPrimaryXp = 0;
 		xpBatchAttack = null;
 	}
 
@@ -136,9 +137,9 @@ public class ZeroXpDropsPlugin extends Plugin
 
 			Integer previousXp = lastSkillXp.put(event.getSkill(), event.getXp());
 			int gained = previousXp == null ? 0 : event.getXp() - previousXp;
-			if (gained > 0 && gained < 4)
+			if (event.getSkill() != Skill.HITPOINTS && gained > 0)
 			{
-				xpBatchContainsSubFour = true;
+				xpBatchPrimaryXp += gained;
 			}
 		}
 	}
@@ -148,8 +149,17 @@ public class ZeroXpDropsPlugin extends Plugin
 	{
 		Projectile projectile = event.getProjectile();
 		Player localPlayer = client.getLocalPlayer();
-		if (localPlayer == null || projectile == null || projectile.getSourceActor() != localPlayer
-			|| !(projectile.getTargetActor() instanceof NPC) || trackedProjectiles.containsKey(projectile))
+		if (localPlayer == null || projectile == null || !isLocalProjectile(projectile, localPlayer)
+			|| trackedProjectiles.containsKey(projectile))
+		{
+			return;
+		}
+		Actor target = projectile.getTargetActor();
+		if (!(target instanceof NPC) && localPlayer.getInteracting() instanceof NPC)
+		{
+			target = localPlayer.getInteracting();
+		}
+		if (!(target instanceof NPC))
 		{
 			return;
 		}
@@ -158,7 +168,7 @@ public class ZeroXpDropsPlugin extends Plugin
 		MissType type = combatStyleDetector.currentType();
 		if (isEnabled(type))
 		{
-			attackMissTracker.projectile(type, client.getGameCycle(), projectile.getEndCycle(), projectile.getTargetActor());
+			attackMissTracker.projectile(type, client.getGameCycle(), projectile.getEndCycle(), target);
 		}
 	}
 
@@ -177,14 +187,20 @@ public class ZeroXpDropsPlugin extends Plugin
 				return;
 			}
 		}
-		else if (event.getHitsplat() != null && event.getHitsplat().isMine()
-			&& event.getHitsplat().getAmount() == 0)
+		else if (event.getHitsplat() != null && event.getHitsplat().isMine())
 		{
-			AttackMissTracker.ResolvedAttack missed = attackMissTracker.zeroHitsplat(
-				event.getActor(), combatStyleDetector.currentType());
-			if (missed != null && isEnabled(missed.getType()))
+			if (event.getHitsplat().getAmount() == 0)
 			{
-				triggerMiss((Actor) missed.getTarget());
+				AttackMissTracker.ResolvedAttack missed = attackMissTracker.zeroHitsplat(
+					event.getActor(), combatStyleDetector.currentType(), client.getGameCycle());
+				if (missed != null && isEnabled(missed.getType()))
+				{
+					triggerMiss((Actor) missed.getTarget());
+				}
+			}
+			else
+			{
+				attackMissTracker.successfulHitsplat(event.getActor(), client.getGameCycle());
 			}
 		}
 	}
@@ -193,7 +209,7 @@ public class ZeroXpDropsPlugin extends Plugin
 	public void onClientTick(ClientTick event)
 	{
 		int gameCycle = client.getGameCycle();
-		if (xpBatchCycle != Integer.MIN_VALUE && gameCycle > xpBatchCycle)
+		if (xpBatchCycle != Integer.MIN_VALUE && gameCycle > xpBatchCycle + 3)
 		{
 			finishXpBatch();
 		}
@@ -279,6 +295,17 @@ public class ZeroXpDropsPlugin extends Plugin
 		return Math.max(0.0, Math.min(1.0, elapsedNanos / (activeDurationMillis * 1_000_000.0)));
 	}
 
+	private static boolean isLocalProjectile(Projectile projectile, Player localPlayer)
+	{
+		if (projectile.getSourceActor() != null)
+		{
+			return projectile.getSourceActor() == localPlayer;
+		}
+		WorldPoint source = projectile.getSourcePoint();
+		WorldPoint player = localPlayer.getWorldLocation();
+		return source != null && player != null && source.distanceTo(player) == 0;
+	}
+
 	double animationElapsedSeconds()
 	{
 		return animationProgress() * activeDurationMillis / 1000.0;
@@ -291,13 +318,15 @@ public class ZeroXpDropsPlugin extends Plugin
 
 	private void finishXpBatch()
 	{
-		if (config.includeSubFourXpDrops() && xpBatchContainsSubFour && xpBatchAttack != null
-			&& isEnabled(xpBatchAttack.getType()))
+		int minimumXp = config.minimumValidXpDrop();
+		if (minimumXp > 0 && xpBatchPrimaryXp > 0 && xpBatchPrimaryXp < minimumXp
+			&& xpBatchAttack != null && isEnabled(xpBatchAttack.getType())
+			&& !attackMissTracker.hasSuccessfulHitsplat(xpBatchAttack.getTarget(), xpBatchCycle))
 		{
 			triggerMiss((Actor) xpBatchAttack.getTarget());
 		}
 		xpBatchCycle = Integer.MIN_VALUE;
-		xpBatchContainsSubFour = false;
+		xpBatchPrimaryXp = 0;
 		xpBatchAttack = null;
 	}
 }

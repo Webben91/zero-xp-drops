@@ -16,8 +16,8 @@ public class AttackMissTrackerTest
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
 		tracker.arm(MissType.MELEE, 100, 422, target);
-		assertTrue(tracker.poll(105).isEmpty());
-		List<AttackMissTracker.ResolvedAttack> resolved = tracker.poll(106);
+		assertTrue(tracker.poll(144).isEmpty());
+		List<AttackMissTracker.ResolvedAttack> resolved = tracker.poll(145);
 		assertEquals(1, resolved.size());
 		assertEquals(MissType.MELEE, resolved.get(0).getType());
 		assertEquals(target, resolved.get(0).getTarget());
@@ -28,10 +28,10 @@ public class AttackMissTrackerTest
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		tracker.arm(MissType.RANGED, 10, 5061, new Object());
-		tracker.arm(MissType.RANGED, 12, 5061, new Object());
+		tracker.arm(MissType.RANGED, 70, 5061, new Object());
 		assertEquals(2, tracker.size());
-		assertEquals(1, tracker.poll(16).size());
-		assertEquals(1, tracker.poll(18).size());
+		assertEquals(1, tracker.poll(55).size());
+		assertEquals(1, tracker.poll(115).size());
 	}
 
 	@Test
@@ -39,9 +39,9 @@ public class AttackMissTrackerTest
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		tracker.arm(MissType.RANGED, 10, 5061, new Object());
-		tracker.arm(MissType.RANGED, 12, 5061, new Object());
-		assertEquals(MissType.RANGED, tracker.combatXpReceived(13).getType());
-		assertNull(tracker.combatXpReceived(13));
+		tracker.arm(MissType.RANGED, 70, 5061, new Object());
+		assertEquals(MissType.RANGED, tracker.combatXpReceived(40).getType());
+		assertNull(tracker.combatXpReceived(40));
 		assertEquals(1, tracker.size());
 	}
 
@@ -65,8 +65,56 @@ public class AttackMissTrackerTest
 		Object second = new Object();
 		tracker.arm(MissType.MELEE, 10, 422, first);
 		tracker.arm(MissType.RANGED, 11, 5061, second);
-		assertEquals(MissType.RANGED, tracker.zeroHitsplat(second, MissType.MELEE).getType());
+		assertEquals(MissType.RANGED, tracker.zeroHitsplat(second, MissType.MELEE, 20).getType());
 		assertEquals(1, tracker.size());
+	}
+
+	@Test
+	public void confirmedZeroRemovesDuplicateRecordsButKeepsNextAttack()
+	{
+		AttackMissTracker tracker = new AttackMissTracker();
+		Object target = new Object();
+		tracker.arm(MissType.RANGED, 10, 5061, target);
+		tracker.arm(MissType.RANGED, 12, 5061, target);
+		tracker.arm(MissType.RANGED, 70, 5061, target);
+		tracker.zeroHitsplat(target, MissType.RANGED, 38);
+		assertEquals(1, tracker.size());
+	}
+
+	@Test
+	public void successfulHitsplatDoesNotConsumeFollowingAttackAfterXp()
+	{
+		AttackMissTracker tracker = new AttackMissTracker();
+		Object target = new Object();
+		tracker.arm(MissType.RANGED, 10, 5061, target);
+		tracker.arm(MissType.RANGED, 40, 5061, target);
+		tracker.combatXpReceived(40);
+		tracker.successfulHitsplat(target, 41);
+		assertTrue(tracker.hasSuccessfulHitsplat(target, 40));
+		assertEquals(1, tracker.size());
+	}
+
+	@Test
+	public void successfulHitsplatBeforeXpProtectsFollowingAttack()
+	{
+		AttackMissTracker tracker = new AttackMissTracker();
+		Object target = new Object();
+		tracker.arm(MissType.RANGED, 10, 5061, target);
+		tracker.arm(MissType.RANGED, 70, 5061, target);
+		tracker.successfulHitsplat(target, 40);
+		assertNull(tracker.combatXpReceived(41));
+		assertEquals(1, tracker.size());
+	}
+
+	@Test
+	public void lateProjectileEventDoesNotRecreateConfirmedZero()
+	{
+		AttackMissTracker tracker = new AttackMissTracker();
+		Object target = new Object();
+		tracker.arm(MissType.MAGIC, 10, 1167, target);
+		tracker.zeroHitsplat(target, MissType.MAGIC, 35);
+		tracker.projectile(MissType.MAGIC, 36, 35, target);
+		assertEquals(0, tracker.size());
 	}
 
 	@Test

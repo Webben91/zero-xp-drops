@@ -51,14 +51,12 @@ final class ZeroXpDropOverlay extends Overlay
 
 		Layout layout = layout(graphics);
 		double elapsed = plugin.animationElapsedSeconds();
-		int totalX = (int) Math.round(config.xPixelsPerSecond() * config.framesPerDrop() / 50.0);
 		int totalY = (int) Math.round(config.yPixelsPerSecond() * config.framesPerDrop() / 50.0);
-		int movedX = (int) Math.round(config.xPixelsPerSecond() * elapsed);
 		int movedY = (int) Math.round(config.yPixelsPerSecond() * elapsed);
-		int x = PADDING + (config.xDirection() == HorizontalDirection.LEFT ? totalX - movedX : movedX);
+		int x = PADDING;
 		int top = PADDING + (config.fadeDirection() == FadeDirection.UP ? totalY - movedY : movedY);
 		draw(graphics, layout, x, top + layout.metrics.getAscent(), alpha());
-		return new Dimension(layout.width + totalX + PADDING * 2, layout.height + totalY + PADDING * 2);
+		return new Dimension(layout.width + PADDING * 2, layout.height + totalY + PADDING * 2);
 	}
 
 	void drawCentered(Graphics2D graphics, int centerX, int baselineY)
@@ -75,27 +73,37 @@ final class ZeroXpDropOverlay extends Overlay
 		graphics.setFont(font);
 		FontMetrics metrics = graphics.getFontMetrics();
 		BufferedImage icon = config.showHitmarkIcon() ? getHitmarkIcon() : null;
-		int iconSize = icon == null ? 0 : Math.max(14, metrics.getHeight() - 4);
-		int width = metrics.stringWidth(config.displayMode().getText()) + (iconSize == 0 ? 0 : iconSize + ICON_GAP);
-		return new Layout(metrics, icon, iconSize, width, Math.max(metrics.getHeight(), iconSize));
+		int iconSize = icon == null ? 0 : config.hitmarkIconSize();
+		int textWidth = metrics.stringWidth(config.displayMode().getText());
+		boolean iconBehind = icon != null && config.hitsplatBehindDrop()
+			&& config.displayMode() == MissDisplayMode.ZERO;
+		int width = iconBehind ? Math.max(textWidth, iconSize)
+			: textWidth + (iconSize == 0 ? 0 : iconSize + ICON_GAP);
+		return new Layout(metrics, icon, iconSize, width, Math.max(metrics.getHeight(), iconSize), iconBehind);
 	}
 
 	private void draw(Graphics2D graphics, Layout layout, int x, int baselineY, float alpha)
 	{
 		String text = config.displayMode().getText();
-		int textX = x;
+		int textX = layout.iconBehind
+			? x + (layout.width - layout.metrics.stringWidth(text)) / 2
+			: x;
 		if (layout.icon != null)
 		{
 			int iconY = baselineY - layout.metrics.getAscent()
 				+ (layout.metrics.getHeight() - layout.iconSize) / 2;
+			int iconX = layout.iconBehind ? x + (layout.width - layout.iconSize) / 2 : x;
 			Composite original = graphics.getComposite();
 			graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-			graphics.drawImage(layout.icon, x, iconY, layout.iconSize, layout.iconSize, null);
+			graphics.drawImage(layout.icon, iconX, iconY, layout.iconSize, layout.iconSize, null);
 			graphics.setComposite(original);
-			textX += layout.iconSize + ICON_GAP;
+			if (!layout.iconBehind)
+			{
+				textX += layout.iconSize + ICON_GAP;
+			}
 		}
 
-		Color configured = config.textColor();
+		Color configured = layout.iconBehind ? Color.WHITE : config.textColor();
 		graphics.setColor(withAlpha(SHADOW, alpha));
 		graphics.drawString(text, textX + 2, baselineY + 2);
 		graphics.setColor(withAlpha(configured, alpha));
@@ -146,14 +154,16 @@ final class ZeroXpDropOverlay extends Overlay
 		private final int iconSize;
 		private final int width;
 		private final int height;
+		private final boolean iconBehind;
 
-		private Layout(FontMetrics metrics, BufferedImage icon, int iconSize, int width, int height)
+		private Layout(FontMetrics metrics, BufferedImage icon, int iconSize, int width, int height, boolean iconBehind)
 		{
 			this.metrics = metrics;
 			this.icon = icon;
 			this.iconSize = iconSize;
 			this.width = width;
 			this.height = height;
+			this.iconBehind = iconBehind;
 		}
 	}
 }

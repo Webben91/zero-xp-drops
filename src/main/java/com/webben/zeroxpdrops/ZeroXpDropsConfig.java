@@ -62,7 +62,7 @@ public interface ZeroXpDropsConfig extends Config
 
 	@ConfigItem(
 		keyName = "showHitmarkIcon",
-		name = "Show hitmark icon",
+		name = "Show blue hitsplat",
 		description = "Show the blocked-hit icon beside the miss drop",
 		position = 3,
 		section = displaySection
@@ -72,23 +72,49 @@ public interface ZeroXpDropsConfig extends Config
 		return false;
 	}
 
+	@Range(min = 8, max = 100)
 	@ConfigItem(
-		keyName = "includeSubFourXpDrops",
-		name = "Include sub-4 XP drops",
-		description = "Treat combat XP increases from 1 to 3 as a miss",
+		keyName = "hitmarkIconSize",
+		name = "Blue hitsplat size",
+		description = "Size of the blue zero-hitsplat icon",
 		position = 4,
 		section = displaySection
 	)
-	default boolean includeSubFourXpDrops()
+	default int hitmarkIconSize()
+	{
+		return 24;
+	}
+
+	@ConfigItem(
+		keyName = "hitsplatBehindDrop",
+		name = "Hitsplat behind XP drop",
+		description = "Place the blue hitsplat behind 0 instead of beside the drop",
+		position = 5,
+		section = displaySection
+	)
+	default boolean hitsplatBehindDrop()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "minimumValidXpDrop",
+		name = "Minimum valid XP drop",
+		description = "Primary combat XP below this is treated as a miss. Set to 0 to disable",
+		position = 6,
+		section = displaySection
+	)
+	@Range(min = 0, max = 1000)
+	default int minimumValidXpDrop()
+	{
+		return 0;
 	}
 
 	@ConfigItem(
 		keyName = "showMelee",
 		name = "Melee misses",
 		description = "Show the overlay for missed melee attacks",
-		position = 5,
+		position = 7,
 		section = displaySection
 	)
 	default boolean showMelee()
@@ -100,7 +126,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showRanged",
 		name = "Ranged misses",
 		description = "Show the overlay for missed ranged attacks",
-		position = 6,
+		position = 8,
 		section = displaySection
 	)
 	default boolean showRanged()
@@ -112,7 +138,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showMagic",
 		name = "Magic misses",
 		description = "Show the overlay for powered staves and other magic attacks",
-		position = 7,
+		position = 9,
 		section = displaySection
 	)
 	default boolean showMagic()
@@ -145,37 +171,12 @@ public interface ZeroXpDropsConfig extends Config
 		return FadeDirection.UP;
 	}
 
-	@Range(min = 0, max = 500)
-	@ConfigItem(
-		keyName = "xPixelsPerSecond",
-		name = "Horizontal XP drop speed",
-		description = "Pixels per second moved horizontally",
-		position = 2,
-		section = movementSection
-	)
-	default int xPixelsPerSecond()
-	{
-		return 0;
-	}
-
-	@ConfigItem(
-		keyName = "xDirection",
-		name = "Horizontal direction",
-		description = "Direction the miss drop moves horizontally",
-		position = 3,
-		section = movementSection
-	)
-	default HorizontalDirection xDirection()
-	{
-		return HorizontalDirection.LEFT;
-	}
-
 	@Range(min = 10, max = 500)
 	@ConfigItem(
 		keyName = "framesPerDrop",
 		name = "Time until disappearance",
 		description = "Lifetime in frames at 50 frames per second",
-		position = 4,
+		position = 2,
 		section = movementSection
 	)
 	default int framesPerDrop()
@@ -187,7 +188,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "fadeOut",
 		name = "Fade out",
 		description = "Fade the miss drop near the end of its lifetime",
-		position = 5,
+		position = 3,
 		section = movementSection
 	)
 	default boolean fadeOut()

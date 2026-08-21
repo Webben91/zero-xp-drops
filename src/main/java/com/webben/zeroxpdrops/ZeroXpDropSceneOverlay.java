@@ -57,11 +57,9 @@ final class ZeroXpDropSceneOverlay extends Overlay
 		}
 
 		double elapsed = plugin.animationElapsedSeconds();
-		int movementX = (int) Math.round(config.xPixelsPerSecond() * elapsed)
-			* (config.xDirection() == HorizontalDirection.LEFT ? -1 : 1);
 		int movementY = (int) Math.round(config.yPixelsPerSecond() * elapsed)
 			* (config.fadeDirection() == FadeDirection.UP ? -1 : 1);
-		int x = point.getX() + config.attachToOffsetX() + movementX;
+		int x = point.getX() + config.attachToOffsetX();
 		int y = point.getY() - config.attachToOffsetY() + movementY;
 		renderer.drawCentered(graphics, x, y);
 		return null;

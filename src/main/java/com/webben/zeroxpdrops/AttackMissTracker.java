@@ -8,11 +8,18 @@ import java.util.List;
 
 final class AttackMissTracker
 {
-	private static final int FALLBACK_WAIT_CYCLES = 6;
+	private static final int FALLBACK_WAIT_CYCLES = 45;
 	private static final int PROJECTILE_GRACE_CYCLES = 2;
+	private static final int ATTEMPT_GROUP_CYCLES = 8;
+	private static final int EVENT_ORDER_CYCLES = 3;
 	private static final int MAX_PENDING_ATTACKS = 12;
 	private final Deque<PendingAttack> pending = new ArrayDeque<>();
 	private int lastXpCycle = Integer.MIN_VALUE;
+	private int ignoreXpThroughCycle = Integer.MIN_VALUE;
+	private Object lastResolvedTarget;
+	private int lastResolvedCycle = Integer.MIN_VALUE;
+	private Object lastSuccessfulTarget;
+	private int lastSuccessfulCycle = Integer.MIN_VALUE;
 
 	void arm(MissType type, int currentCycle, int animationId, Object target)
 	{
@@ -33,6 +40,10 @@ final class AttackMissTracker
 	void projectile(MissType type, int currentCycle, int endCycle, Object target)
 	{
 		if (!isSupported(type))
+		{
+			return;
+		}
+		if (target == lastResolvedTarget && cycleDistance(currentCycle, lastResolvedCycle) <= EVENT_ORDER_CYCLES)
 		{
 			return;
 		}
@@ -65,28 +76,51 @@ final class AttackMissTracker
 	ResolvedAttack combatXpReceived(int currentCycle)
 	{
 		// Attack, hitpoints and defensive XP can all change during one XP drop.
-		if (lastXpCycle == currentCycle)
+		if (lastXpCycle == currentCycle || currentCycle <= ignoreXpThroughCycle)
 		{
 			return null;
 		}
 		lastXpCycle = currentCycle;
 		PendingAttack attack = pending.pollFirst();
-		return attack == null ? null : attack.resolve();
+		if (attack == null)
+		{
+			return null;
+		}
+		removeDuplicates(attack);
+		rememberResolved(attack.target, currentCycle);
+		return attack.resolve();
 	}
 
-	ResolvedAttack zeroHitsplat(Object target, MissType fallbackType)
+	ResolvedAttack zeroHitsplat(Object target, MissType fallbackType, int currentCycle)
 	{
-		Iterator<PendingAttack> iterator = pending.iterator();
-		while (iterator.hasNext())
+		PendingAttack attack = removeFirstGroupForTarget(target);
+		rememberResolved(target, currentCycle);
+		return attack == null
+			? (isSupported(fallbackType) ? new ResolvedAttack(fallbackType, target) : null)
+			: attack.resolve();
+	}
+
+	void successfulHitsplat(Object target, int currentCycle)
+	{
+		lastSuccessfulTarget = target;
+		lastSuccessfulCycle = currentCycle;
+		if (target == lastResolvedTarget && cycleDistance(currentCycle, lastResolvedCycle) <= EVENT_ORDER_CYCLES)
 		{
-			PendingAttack attack = iterator.next();
-			if (attack.target == target)
-			{
-				iterator.remove();
-				return attack.resolve();
-			}
+			return;
 		}
-		return isSupported(fallbackType) ? new ResolvedAttack(fallbackType, target) : null;
+
+		PendingAttack attack = removeFirstGroupForTarget(target);
+		if (attack != null)
+		{
+			rememberResolved(target, currentCycle);
+			ignoreXpThroughCycle = currentCycle + EVENT_ORDER_CYCLES;
+		}
+	}
+
+	boolean hasSuccessfulHitsplat(Object target, int eventCycle)
+	{
+		return target != null && target == lastSuccessfulTarget
+			&& Math.abs((long) eventCycle - lastSuccessfulCycle) <= EVENT_ORDER_CYCLES;
 	}
 
 	boolean cancelIfAnimation(int animationId)
@@ -129,6 +163,11 @@ final class AttackMissTracker
 	{
 		pending.clear();
 		lastXpCycle = Integer.MIN_VALUE;
+		ignoreXpThroughCycle = Integer.MIN_VALUE;
+		lastResolvedTarget = null;
+		lastResolvedCycle = Integer.MIN_VALUE;
+		lastSuccessfulTarget = null;
+		lastSuccessfulCycle = Integer.MIN_VALUE;
 	}
 
 	int size()
@@ -143,6 +182,52 @@ final class AttackMissTracker
 			pending.removeFirst();
 		}
 		pending.addLast(attack);
+	}
+
+	private PendingAttack removeFirstGroupForTarget(Object target)
+	{
+		PendingAttack first = null;
+		Iterator<PendingAttack> iterator = pending.iterator();
+		while (iterator.hasNext())
+		{
+			PendingAttack attack = iterator.next();
+			if (attack.target == target)
+			{
+				first = attack;
+				iterator.remove();
+				break;
+			}
+		}
+		if (first != null)
+		{
+			removeDuplicates(first);
+		}
+		return first;
+	}
+
+	private void removeDuplicates(PendingAttack resolved)
+	{
+		Iterator<PendingAttack> iterator = pending.iterator();
+		while (iterator.hasNext())
+		{
+			PendingAttack attack = iterator.next();
+			if (attack.target == resolved.target
+				&& cycleDistance(attack.startedCycle, resolved.startedCycle) <= ATTEMPT_GROUP_CYCLES)
+			{
+				iterator.remove();
+			}
+		}
+	}
+
+	private void rememberResolved(Object target, int currentCycle)
+	{
+		lastResolvedTarget = target;
+		lastResolvedCycle = currentCycle;
+	}
+
+	private static long cycleDistance(int later, int earlier)
+	{
+		return Math.max(0L, (long) later - earlier);
 	}
 
 	private static boolean isSupported(MissType type)
