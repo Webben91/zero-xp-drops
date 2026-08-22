@@ -48,10 +48,13 @@ public class ZeroXpDropsPlugin extends Plugin
 	private volatile int activeDurationMillis;
 	private int lastMissTick = Integer.MIN_VALUE;
 	private Actor activeTarget;
+	private MissType activeMissType = MissType.UNSUPPORTED;
 	private final AttackMissTracker attackMissTracker = new AttackMissTracker();
 	private int lastHitpointsXp;
 	private int lastMagicXp;
 	private int lastNonDamageMagicTick = Integer.MIN_VALUE;
+	private int lastObservedAnimation = -1;
+	private int lastObservedAnimationFrame = -1;
 
 	@Provides
 	ZeroXpDropsConfig provideConfig(ConfigManager configManager)
@@ -77,27 +80,41 @@ public class ZeroXpDropsPlugin extends Plugin
 		lastMissTick = Integer.MIN_VALUE;
 		attackMissTracker.clear();
 		activeTarget = null;
+		activeMissType = MissType.UNSUPPORTED;
 		lastHitpointsXp = 0;
 		lastMagicXp = 0;
 		lastNonDamageMagicTick = Integer.MIN_VALUE;
+		lastObservedAnimation = -1;
+		lastObservedAnimationFrame = -1;
 	}
 
 	@Subscribe
 	public void onAnimationChanged(AnimationChanged event)
 	{
 		Player localPlayer = client.getLocalPlayer();
-		if (localPlayer == null || event.getActor() != localPlayer
-			|| !(localPlayer.getInteracting() instanceof NPC))
+		if (localPlayer == null || event.getActor() != localPlayer)
 		{
 			return;
 		}
+		observeAttackAnimation(localPlayer);
+	}
+
+	private void observeAttackAnimation(Player localPlayer)
+	{
 		int animation = localPlayer.getAnimation();
+		int animationFrame = localPlayer.getAnimationFrame();
+		boolean restarted = animation != lastObservedAnimation
+			|| animationFrame < lastObservedAnimationFrame;
+		lastObservedAnimation = animation;
+		lastObservedAnimationFrame = animationFrame;
+
 		if (AttackAnimationFilter.isNonDamageMagicCast(animation))
 		{
 			lastNonDamageMagicTick = client.getTickCount();
 			return;
 		}
-		if (!AttackAnimationFilter.isAttack(animation) || DefensiveAnimationFilter.isDefensive(animation))
+		if (!restarted || !(localPlayer.getInteracting() instanceof NPC)
+			|| !AttackAnimationFilter.isAttack(animation) || DefensiveAnimationFilter.isDefensive(animation))
 		{
 			return;
 		}
@@ -144,23 +161,30 @@ public class ZeroXpDropsPlugin extends Plugin
 	@Subscribe
 	public void onClientTick(ClientTick event)
 	{
+		Player localPlayer = client.getLocalPlayer();
+		if (localPlayer != null)
+		{
+			observeAttackAnimation(localPlayer);
+		}
+
 		int currentCycle = client.getGameCycle();
 		for (AttackMissTracker.ResolvedAttack missed : attackMissTracker.pollMisses(currentCycle))
 		{
 			if (isEnabled(missed.getType()))
 			{
-				triggerMiss((Actor) missed.getTarget());
+				triggerMiss((Actor) missed.getTarget(), missed.getType());
 			}
 		}
 	}
 
-	private void triggerMiss(Actor target)
+	private void triggerMiss(Actor target, MissType type)
 	{
 		int tick = client.getTickCount();
 		if (tick != lastMissTick)
 		{
 			lastMissTick = tick;
 			activeTarget = target;
+			activeMissType = type;
 			showOverlay(config.framesPerDrop() * 20);
 		}
 	}
@@ -207,6 +231,11 @@ public class ZeroXpDropsPlugin extends Plugin
 	Actor activeTarget()
 	{
 		return activeTarget;
+	}
+
+	MissType activeMissType()
+	{
+		return activeMissType;
 	}
 
 }

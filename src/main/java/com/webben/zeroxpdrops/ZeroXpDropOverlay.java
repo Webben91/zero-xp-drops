@@ -53,16 +53,18 @@ final class ZeroXpDropOverlay extends Overlay
 		double elapsed = plugin.animationElapsedSeconds();
 		int totalY = (int) Math.round(config.yPixelsPerSecond() * config.framesPerDrop() / 50.0);
 		int movedY = (int) Math.round(config.yPixelsPerSecond() * elapsed);
-		int x = PADDING;
 		int top = PADDING + (config.fadeDirection() == FadeDirection.UP ? totalY - movedY : movedY);
-		draw(graphics, layout, x, top + layout.metrics.getAscent(), alpha());
+		int x = PADDING - layout.minX;
+		int baselineY = top - layout.minY;
+		draw(graphics, layout, x, baselineY, alpha());
 		return new Dimension(layout.width + PADDING * 2, layout.height + totalY + PADDING * 2);
 	}
 
 	void drawCentered(Graphics2D graphics, int centerX, int baselineY)
 	{
 		Layout layout = layout(graphics);
-		draw(graphics, layout, centerX - layout.width / 2, baselineY, alpha());
+		int centeredX = centerX - (layout.minX + layout.maxX) / 2;
+		draw(graphics, layout, centeredX, baselineY, alpha());
 	}
 
 	private Layout layout(Graphics2D graphics)
@@ -77,37 +79,54 @@ final class ZeroXpDropOverlay extends Overlay
 		int textWidth = metrics.stringWidth(config.displayMode().getText());
 		boolean iconBehind = icon != null && config.hitsplatBehindDrop()
 			&& config.displayMode() == MissDisplayMode.ZERO;
-		int width = iconBehind ? Math.max(textWidth, iconSize)
+		int naturalWidth = iconBehind ? Math.max(textWidth, iconSize)
 			: textWidth + (iconSize == 0 ? 0 : iconSize + ICON_GAP);
-		return new Layout(metrics, icon, iconSize, width, Math.max(metrics.getHeight(), iconSize), iconBehind);
+		int textX = (iconBehind ? (naturalWidth - textWidth) / 2
+			: (iconSize == 0 ? 0 : iconSize + ICON_GAP)) + config.textOffsetX();
+		int textBaselineOffset = config.textOffsetY();
+		int iconX = iconBehind ? (naturalWidth - iconSize) / 2 : 0;
+		int iconTop = -metrics.getAscent() + (metrics.getHeight() - iconSize) / 2;
+		if (icon != null)
+		{
+			iconX += config.hitmarkOffsetX();
+			iconTop += config.hitmarkOffsetY();
+		}
+
+		int minX = textX;
+		int maxX = textX + textWidth;
+		int minY = textBaselineOffset - metrics.getAscent();
+		int maxY = textBaselineOffset + metrics.getDescent();
+		if (icon != null)
+		{
+			minX = Math.min(minX, iconX);
+			maxX = Math.max(maxX, iconX + iconSize);
+			minY = Math.min(minY, iconTop);
+			maxY = Math.max(maxY, iconTop + iconSize);
+		}
+		return new Layout(metrics, icon, iconSize, Math.max(1, maxX - minX),
+			Math.max(1, maxY - minY), iconBehind, textX, textBaselineOffset,
+			iconX, iconTop, minX, maxX, minY);
 	}
 
 	private void draw(Graphics2D graphics, Layout layout, int x, int baselineY, float alpha)
 	{
 		String text = config.displayMode().getText();
-		int textX = layout.iconBehind
-			? x + (layout.width - layout.metrics.stringWidth(text)) / 2
-			: x;
+		int textX = x + layout.textX;
+		int textBaselineY = baselineY + layout.textBaselineOffset;
 		if (layout.icon != null)
 		{
-			int iconY = baselineY - layout.metrics.getAscent()
-				+ (layout.metrics.getHeight() - layout.iconSize) / 2;
-			int iconX = layout.iconBehind ? x + (layout.width - layout.iconSize) / 2 : x;
 			Composite original = graphics.getComposite();
 			graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-			graphics.drawImage(layout.icon, iconX, iconY, layout.iconSize, layout.iconSize, null);
+			graphics.drawImage(layout.icon, x + layout.iconX, baselineY + layout.iconTop,
+				layout.iconSize, layout.iconSize, null);
 			graphics.setComposite(original);
-			if (!layout.iconBehind)
-			{
-				textX += layout.iconSize + ICON_GAP;
-			}
 		}
 
-		Color configured = layout.iconBehind ? Color.WHITE : config.textColor();
+		Color configured = PrayerColorResolver.resolve(client, config, plugin.activeMissType());
 		graphics.setColor(withAlpha(SHADOW, alpha));
-		graphics.drawString(text, textX + 2, baselineY + 2);
+		graphics.drawString(text, textX + 2, textBaselineY + 2);
 		graphics.setColor(withAlpha(configured, alpha));
-		graphics.drawString(text, textX, baselineY);
+		graphics.drawString(text, textX, textBaselineY);
 	}
 
 	private float alpha()
@@ -155,8 +174,17 @@ final class ZeroXpDropOverlay extends Overlay
 		private final int width;
 		private final int height;
 		private final boolean iconBehind;
+		private final int textX;
+		private final int textBaselineOffset;
+		private final int iconX;
+		private final int iconTop;
+		private final int minX;
+		private final int maxX;
+		private final int minY;
 
-		private Layout(FontMetrics metrics, BufferedImage icon, int iconSize, int width, int height, boolean iconBehind)
+		private Layout(FontMetrics metrics, BufferedImage icon, int iconSize, int width, int height,
+			boolean iconBehind, int textX, int textBaselineOffset, int iconX, int iconTop,
+			int minX, int maxX, int minY)
 		{
 			this.metrics = metrics;
 			this.icon = icon;
@@ -164,6 +192,13 @@ final class ZeroXpDropOverlay extends Overlay
 			this.width = width;
 			this.height = height;
 			this.iconBehind = iconBehind;
+			this.textX = textX;
+			this.textBaselineOffset = textBaselineOffset;
+			this.iconX = iconX;
+			this.iconTop = iconTop;
+			this.minX = minX;
+			this.maxX = maxX;
+			this.minY = minY;
 		}
 	}
 }

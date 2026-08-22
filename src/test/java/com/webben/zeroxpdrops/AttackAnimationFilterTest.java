@@ -17,6 +17,9 @@ public class AttackAnimationFilterTest
 		assertTrue(AttackAnimationFilter.isAttack(1162));
 		assertTrue(AttackAnimationFilter.isAttack(1979));
 		assertTrue(AttackAnimationFilter.isAttack(11430));
+		assertTrue(AttackAnimationFilter.isAttack(11938));
+		assertTrue(AttackAnimationFilter.isAttack(13144));
+		assertTrue(AttackAnimationFilter.isAttack(13145));
 		assertTrue(AttackAnimationFilter.isMagicCast(1162));
 		assertTrue(AttackAnimationFilter.isMagicCast(1979));
 		assertTrue(AttackAnimationFilter.isNonDamageMagicCast(1161));

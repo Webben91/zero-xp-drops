@@ -47,12 +47,51 @@ public interface ZeroXpDropsConfig extends Config
 		return new Color(65, 165, 255);
 	}
 
+	@Alpha
+	@ConfigItem(
+		keyName = "meleePrayerColor",
+		name = "Melee prayer colour",
+		description = "Text colour while a melee offensive prayer is active",
+		position = 2,
+		section = displaySection
+	)
+	default Color meleePrayerColor()
+	{
+		return new Color(65, 165, 255);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "magicPrayerColor",
+		name = "Magic prayer colour",
+		description = "Text colour while a magic offensive prayer is active",
+		position = 3,
+		section = displaySection
+	)
+	default Color magicPrayerColor()
+	{
+		return new Color(65, 165, 255);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "rangedPrayerColor",
+		name = "Ranged prayer colour",
+		description = "Text colour while a ranged offensive prayer is active",
+		position = 4,
+		section = displaySection
+	)
+	default Color rangedPrayerColor()
+	{
+		return new Color(65, 165, 255);
+	}
+
 	@Range(min = 12, max = 72)
 	@ConfigItem(
 		keyName = "fontSize",
 		name = "Size",
 		description = "Size of the miss text",
-		position = 2,
+		position = 5,
 		section = displaySection
 	)
 	default int fontSize()
@@ -64,7 +103,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showHitmarkIcon",
 		name = "Show blue hitsplat",
 		description = "Show the blocked-hit icon beside the miss drop",
-		position = 3,
+		position = 6,
 		section = displaySection
 	)
 	default boolean showHitmarkIcon()
@@ -77,7 +116,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "hitmarkIconSize",
 		name = "Blue hitsplat size",
 		description = "Size of the blue zero-hitsplat icon",
-		position = 4,
+		position = 7,
 		section = displaySection
 	)
 	default int hitmarkIconSize()
@@ -89,7 +128,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "hitsplatBehindDrop",
 		name = "Hitsplat behind XP drop",
 		description = "Place the blue hitsplat behind 0 instead of beside the drop",
-		position = 5,
+		position = 8,
 		section = displaySection
 	)
 	default boolean hitsplatBehindDrop()
@@ -98,10 +137,62 @@ public interface ZeroXpDropsConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "textOffsetX",
+		name = "MISS/0 x offset",
+		description = "Move the MISS or 0 text horizontally",
+		position = 9,
+		section = displaySection
+	)
+	@Range(min = -200, max = 200)
+	default int textOffsetX()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "textOffsetY",
+		name = "MISS/0 y offset",
+		description = "Move the MISS or 0 text vertically",
+		position = 10,
+		section = displaySection
+	)
+	@Range(min = -200, max = 200)
+	default int textOffsetY()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "hitmarkOffsetX",
+		name = "Hitsplat x offset",
+		description = "Move the blue hitsplat horizontally",
+		position = 11,
+		section = displaySection
+	)
+	@Range(min = -200, max = 200)
+	default int hitmarkOffsetX()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "hitmarkOffsetY",
+		name = "Hitsplat y offset",
+		description = "Move the blue hitsplat vertically",
+		position = 12,
+		section = displaySection
+	)
+	@Range(min = -200, max = 200)
+	default int hitmarkOffsetY()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
 		keyName = "minimumValidXpDrop",
 		name = "Minimum HP XP drop",
 		description = "Hitpoints XP at or above this confirms a hit; lower or no HP XP is a miss",
-		position = 6,
+		position = 13,
 		section = displaySection
 	)
 	@Range(min = 1, max = 1000)
@@ -114,7 +205,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showMelee",
 		name = "Melee misses",
 		description = "Show the overlay for missed melee attacks",
-		position = 7,
+		position = 14,
 		section = displaySection
 	)
 	default boolean showMelee()
@@ -126,7 +217,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showRanged",
 		name = "Ranged misses",
 		description = "Show the overlay for missed ranged attacks",
-		position = 8,
+		position = 15,
 		section = displaySection
 	)
 	default boolean showRanged()
@@ -138,7 +229,7 @@ public interface ZeroXpDropsConfig extends Config
 		keyName = "showMagic",
 		name = "Magic misses",
 		description = "Show the overlay for powered staves and other magic attacks",
-		position = 9,
+		position = 16,
 		section = displaySection
 	)
 	default boolean showMagic()
