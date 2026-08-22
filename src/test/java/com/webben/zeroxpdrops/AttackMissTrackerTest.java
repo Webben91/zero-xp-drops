@@ -2,7 +2,6 @@ package com.webben.zeroxpdrops;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -11,97 +10,62 @@ import org.junit.Test;
 public class AttackMissTrackerTest
 {
 	@Test
-	public void reportsMissWhenNoXpArrives()
+	public void reportsMissAfterResolutionWindow()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
-		tracker.arm(MissType.MELEE, 100, 422, target);
-		assertTrue(tracker.poll(144).isEmpty());
-		List<AttackMissTracker.ResolvedAttack> resolved = tracker.poll(145);
-		assertEquals(1, resolved.size());
-		assertEquals(MissType.MELEE, resolved.get(0).getType());
-		assertEquals(target, resolved.get(0).getTarget());
+		tracker.attackAnimation(MissType.MELEE, 10, 100, 104, target);
+
+		assertTrue(tracker.pollMisses(103).isEmpty());
+		List<AttackMissTracker.ResolvedAttack> misses = tracker.pollMisses(104);
+		assertEquals(1, misses.size());
+		assertEquals(MissType.MELEE, misses.get(0).getType());
+		assertEquals(target, misses.get(0).getTarget());
 	}
 
 	@Test
-	public void queuesFastConsecutiveAttacks()
+	public void hitpointsXpCancelsAttack()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
-		tracker.arm(MissType.RANGED, 10, 5061, new Object());
-		tracker.arm(MissType.RANGED, 70, 5061, new Object());
-		assertEquals(2, tracker.size());
-		assertEquals(1, tracker.poll(55).size());
-		assertEquals(1, tracker.poll(115).size());
+		tracker.attackAnimation(MissType.MELEE, 10, 100, 104, new Object());
+
+		tracker.hitpointsXpReceived(10, 102);
+		assertTrue(tracker.pollMisses(104).isEmpty());
+		assertEquals(0, tracker.size());
 	}
 
 	@Test
-	public void xpBatchCancelsOnlyOneAttack()
-	{
-		AttackMissTracker tracker = new AttackMissTracker();
-		tracker.arm(MissType.RANGED, 10, 5061, new Object());
-		tracker.arm(MissType.RANGED, 70, 5061, new Object());
-		assertEquals(MissType.RANGED, tracker.combatXpReceived(40).getType());
-		assertNull(tracker.combatXpReceived(40));
-		assertEquals(1, tracker.size());
-	}
-
-	@Test
-	public void projectileDelaysResolutionUntilImpact()
+	public void fastConsecutiveAttacksRemainSeparate()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
-		tracker.arm(MissType.MAGIC, 20, 1167, target);
-		tracker.projectile(MissType.MAGIC, 21, 35, target);
-		assertTrue(tracker.poll(26).isEmpty());
-		assertTrue(tracker.poll(36).isEmpty());
-		assertEquals(MissType.MAGIC, tracker.poll(37).get(0).getType());
+		tracker.attackAnimation(MissType.RANGED, 50, 500, 504, target);
+		tracker.attackAnimation(MissType.RANGED, 52, 560, 564, target);
+
+		tracker.hitpointsXpReceived(50, 502);
+		assertEquals(1, tracker.size());
+		assertEquals(1, tracker.pollMisses(564).size());
 	}
 
 	@Test
-	public void xpRemovesDuplicateRecordsButKeepsNextAttack()
+	public void xpBeforeAnimationDoesNotCreatePhantomMiss()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
-		tracker.arm(MissType.RANGED, 10, 5061, target);
-		tracker.arm(MissType.RANGED, 12, 5061, target);
-		tracker.arm(MissType.RANGED, 70, 5061, target);
-		tracker.combatXpReceived(38);
-		assertEquals(1, tracker.size());
+		tracker.hitpointsXpReceived(60, 600);
+
+		assertFalse(tracker.attackAnimation(MissType.MAGIC, 60, 620, 624, target));
+		assertEquals(0, tracker.size());
 	}
 
 	@Test
-	public void successfulHitsplatDoesNotConsumeFollowingAttackAfterXp()
+	public void hpXpProtectsEntireServerTick()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();
 		Object target = new Object();
-		tracker.arm(MissType.RANGED, 10, 5061, target);
-		tracker.arm(MissType.RANGED, 40, 5061, target);
-		tracker.combatXpReceived(40);
-		tracker.successfulHitsplat(target, 41);
-		assertTrue(tracker.hasSuccessfulHitsplat(target, 40));
-		assertEquals(1, tracker.size());
-	}
+		tracker.hitpointsXpReceived(70, 700);
 
-	@Test
-	public void successfulHitsplatBeforeXpProtectsFollowingAttack()
-	{
-		AttackMissTracker tracker = new AttackMissTracker();
-		Object target = new Object();
-		tracker.arm(MissType.RANGED, 10, 5061, target);
-		tracker.arm(MissType.RANGED, 70, 5061, target);
-		tracker.successfulHitsplat(target, 40);
-		assertNull(tracker.combatXpReceived(41));
-		assertEquals(1, tracker.size());
-	}
-
-	@Test
-	public void incomingAnimationOnlyCancelsMatchingFallback()
-	{
-		AttackMissTracker tracker = new AttackMissTracker();
-		tracker.arm(MissType.MELEE, 10, 422, new Object());
-		assertFalse(tracker.cancelIfAnimation(424));
-		assertEquals(1, tracker.size());
-		assertTrue(tracker.cancelIfAnimation(422));
+		assertFalse(tracker.attackAnimation(MissType.RANGED, 70, 730, 734, target));
 		assertEquals(0, tracker.size());
 	}
 }

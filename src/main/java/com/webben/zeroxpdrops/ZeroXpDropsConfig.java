@@ -99,15 +99,15 @@ public interface ZeroXpDropsConfig extends Config
 
 	@ConfigItem(
 		keyName = "minimumValidXpDrop",
-		name = "Minimum valid XP drop",
-		description = "Primary combat XP below this is treated as a miss. Set to 0 to disable",
+		name = "Minimum HP XP drop",
+		description = "Hitpoints XP at or above this confirms a hit; lower or no HP XP is a miss",
 		position = 6,
 		section = displaySection
 	)
-	@Range(min = 0, max = 1000)
+	@Range(min = 1, max = 1000)
 	default int minimumValidXpDrop()
 	{
-		return 0;
+		return 1;
 	}
 
 	@ConfigItem(

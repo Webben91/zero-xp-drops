@@ -11,8 +11,8 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.SpriteID;
 import net.runelite.api.SpritePixels;
-import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -132,7 +132,7 @@ final class ZeroXpDropOverlay extends Overlay
 		if (!iconLoadAttempted)
 		{
 			iconLoadAttempted = true;
-			SpritePixels[] sprites = client.getSprites(client.getIndexSprites(), SpriteID.HITMARK_BLOCKED, 0);
+			SpritePixels[] sprites = client.getSprites(client.getIndexSprites(), SpriteID.HITSPLAT_BLUE_MISS, 0);
 			if (sprites != null && sprites.length > 0 && sprites[0] != null)
 			{
 				hitmarkIcon = sprites[0].toBufferedImage();

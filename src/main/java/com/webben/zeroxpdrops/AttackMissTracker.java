@@ -8,157 +8,70 @@ import java.util.List;
 
 final class AttackMissTracker
 {
-	private static final int FALLBACK_WAIT_CYCLES = 45;
-	private static final int PROJECTILE_GRACE_CYCLES = 2;
-	private static final int ATTEMPT_GROUP_CYCLES = 8;
-	private static final int EVENT_ORDER_CYCLES = 3;
-	private static final int MAX_PENDING_ATTACKS = 12;
+	private static final int MAX_PENDING_ATTACKS = 8;
 	private final Deque<PendingAttack> pending = new ArrayDeque<>();
-	private int lastXpCycle = Integer.MIN_VALUE;
-	private int ignoreXpThroughCycle = Integer.MIN_VALUE;
-	private Object lastResolvedTarget;
-	private int lastResolvedCycle = Integer.MIN_VALUE;
-	private Object lastSuccessfulTarget;
-	private int lastSuccessfulCycle = Integer.MIN_VALUE;
+	private int lastHitpointsXpTick = Integer.MIN_VALUE;
 
-	void arm(MissType type, int currentCycle, int animationId, Object target)
+	boolean attackAnimation(MissType type, int currentTick, int currentCycle, int resolveCycle, Object target)
 	{
-		if (!isSupported(type))
-		{
-			return;
-		}
-
-		PendingAttack newest = pending.peekLast();
-		if (newest != null && newest.startedCycle == currentCycle && newest.animationId == animationId)
-		{
-			return;
-		}
-
-		add(new PendingAttack(type, currentCycle, currentCycle + FALLBACK_WAIT_CYCLES, animationId, target));
-	}
-
-	void projectile(MissType type, int currentCycle, int endCycle, Object target)
-	{
-		if (!isSupported(type))
-		{
-			return;
-		}
-		if (target == lastResolvedTarget && cycleDistance(currentCycle, lastResolvedCycle) <= EVENT_ORDER_CYCLES)
-		{
-			return;
-		}
-
-		PendingAttack match = null;
-		Iterator<PendingAttack> descending = pending.descendingIterator();
-		while (descending.hasNext())
-		{
-			PendingAttack attack = descending.next();
-			if (!attack.projectileTimed && attack.target == target && currentCycle - attack.startedCycle <= FALLBACK_WAIT_CYCLES)
-			{
-				match = attack;
-				break;
-			}
-		}
-
-		int resolveCycle = Math.max(currentCycle + 1, endCycle + PROJECTILE_GRACE_CYCLES);
-		if (match == null)
-		{
-			match = new PendingAttack(type, currentCycle, resolveCycle, -1, target);
-			add(match);
-		}
-		else
-		{
-			match.resolveCycle = resolveCycle;
-		}
-		match.projectileTimed = true;
-	}
-
-	ResolvedAttack combatXpReceived(int currentCycle)
-	{
-		// Attack, hitpoints and defensive XP can all change during one XP drop.
-		if (lastXpCycle == currentCycle || currentCycle <= ignoreXpThroughCycle)
-		{
-			return null;
-		}
-		lastXpCycle = currentCycle;
-		PendingAttack attack = pending.pollFirst();
-		if (attack == null)
-		{
-			return null;
-		}
-		removeDuplicates(attack);
-		rememberResolved(attack.target, currentCycle);
-		return attack.resolve();
-	}
-
-	void successfulHitsplat(Object target, int currentCycle)
-	{
-		lastSuccessfulTarget = target;
-		lastSuccessfulCycle = currentCycle;
-		if (target == lastResolvedTarget && cycleDistance(currentCycle, lastResolvedCycle) <= EVENT_ORDER_CYCLES)
-		{
-			return;
-		}
-
-		PendingAttack attack = removeFirstGroupForTarget(target);
-		if (attack != null)
-		{
-			rememberResolved(target, currentCycle);
-			ignoreXpThroughCycle = currentCycle + EVENT_ORDER_CYCLES;
-		}
-	}
-
-	boolean hasSuccessfulHitsplat(Object target, int eventCycle)
-	{
-		return target != null && target == lastSuccessfulTarget
-			&& Math.abs((long) eventCycle - lastSuccessfulCycle) <= EVENT_ORDER_CYCLES;
-	}
-
-	boolean cancelIfAnimation(int animationId)
-	{
-		if (animationId == -1)
+		if (!isSupported(type) || target == null || wasConfirmedThisTick(currentTick))
 		{
 			return false;
 		}
 
-		Iterator<PendingAttack> descending = pending.descendingIterator();
-		while (descending.hasNext())
+		PendingAttack existing = findDuplicate(type, currentTick, target);
+		if (existing != null)
 		{
-			PendingAttack attack = descending.next();
-			if (attack.animationId == animationId && !attack.projectileTimed)
-			{
-				descending.remove();
-				return true;
-			}
+			existing.resolveCycle = Math.max(existing.resolveCycle, resolveCycle);
+			return false;
 		}
-		return false;
+
+		add(type, currentTick, currentCycle, resolveCycle, target);
+		return true;
 	}
 
-	List<ResolvedAttack> poll(int currentCycle)
+	ResolvedAttack hitpointsXpReceived(int currentTick, int currentCycle)
 	{
-		List<ResolvedAttack> resolved = new ArrayList<>();
+		lastHitpointsXpTick = currentTick;
+
+		PendingAttack best = null;
+		for (PendingAttack attack : pending)
+		{
+			if (attack.startedCycle <= currentCycle
+				&& (best == null || attack.resolveCycle < best.resolveCycle))
+			{
+				best = attack;
+			}
+		}
+		if (best == null)
+		{
+			return null;
+		}
+
+		pending.remove(best);
+		return best.resolve();
+	}
+
+	List<ResolvedAttack> pollMisses(int currentCycle)
+	{
+		List<ResolvedAttack> misses = new ArrayList<>();
 		Iterator<PendingAttack> iterator = pending.iterator();
 		while (iterator.hasNext())
 		{
 			PendingAttack attack = iterator.next();
 			if (currentCycle >= attack.resolveCycle)
 			{
-				resolved.add(attack.resolve());
+				misses.add(attack.resolve());
 				iterator.remove();
 			}
 		}
-		return resolved;
+		return misses;
 	}
 
 	void clear()
 	{
 		pending.clear();
-		lastXpCycle = Integer.MIN_VALUE;
-		ignoreXpThroughCycle = Integer.MIN_VALUE;
-		lastResolvedTarget = null;
-		lastResolvedCycle = Integer.MIN_VALUE;
-		lastSuccessfulTarget = null;
-		lastSuccessfulCycle = Integer.MIN_VALUE;
+		lastHitpointsXpTick = Integer.MIN_VALUE;
 	}
 
 	int size()
@@ -166,59 +79,31 @@ final class AttackMissTracker
 		return pending.size();
 	}
 
-	private void add(PendingAttack attack)
+	private void add(MissType type, int currentTick, int currentCycle, int resolveCycle, Object target)
 	{
 		while (pending.size() >= MAX_PENDING_ATTACKS)
 		{
 			pending.removeFirst();
 		}
-		pending.addLast(attack);
+		pending.addLast(new PendingAttack(type, currentTick, currentCycle,
+			Math.max(currentCycle + 1, resolveCycle), target));
 	}
 
-	private PendingAttack removeFirstGroupForTarget(Object target)
+	private PendingAttack findDuplicate(MissType type, int currentTick, Object target)
 	{
-		PendingAttack first = null;
-		Iterator<PendingAttack> iterator = pending.iterator();
-		while (iterator.hasNext())
+		for (PendingAttack attack : pending)
 		{
-			PendingAttack attack = iterator.next();
-			if (attack.target == target)
+			if (attack.startedTick == currentTick && attack.target == target && attack.type == type)
 			{
-				first = attack;
-				iterator.remove();
-				break;
+				return attack;
 			}
 		}
-		if (first != null)
-		{
-			removeDuplicates(first);
-		}
-		return first;
+		return null;
 	}
 
-	private void removeDuplicates(PendingAttack resolved)
+	private boolean wasConfirmedThisTick(int currentTick)
 	{
-		Iterator<PendingAttack> iterator = pending.iterator();
-		while (iterator.hasNext())
-		{
-			PendingAttack attack = iterator.next();
-			if (attack.target == resolved.target
-				&& cycleDistance(attack.startedCycle, resolved.startedCycle) <= ATTEMPT_GROUP_CYCLES)
-			{
-				iterator.remove();
-			}
-		}
-	}
-
-	private void rememberResolved(Object target, int currentCycle)
-	{
-		lastResolvedTarget = target;
-		lastResolvedCycle = currentCycle;
-	}
-
-	private static long cycleDistance(int later, int earlier)
-	{
-		return Math.max(0L, (long) later - earlier);
+		return lastHitpointsXpTick == currentTick;
 	}
 
 	private static boolean isSupported(MissType type)
@@ -251,18 +136,17 @@ final class AttackMissTracker
 	private static final class PendingAttack
 	{
 		private final MissType type;
+		private final int startedTick;
 		private final int startedCycle;
 		private int resolveCycle;
-		private final int animationId;
 		private final Object target;
-		private boolean projectileTimed;
 
-		private PendingAttack(MissType type, int startedCycle, int resolveCycle, int animationId, Object target)
+		private PendingAttack(MissType type, int startedTick, int startedCycle, int resolveCycle, Object target)
 		{
 			this.type = type;
+			this.startedTick = startedTick;
 			this.startedCycle = startedCycle;
 			this.resolveCycle = resolveCycle;
-			this.animationId = animationId;
 			this.target = target;
 		}
 
