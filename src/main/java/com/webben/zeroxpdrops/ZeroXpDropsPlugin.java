@@ -53,8 +53,7 @@ public class ZeroXpDropsPlugin extends Plugin
 	private int lastHitpointsXp;
 	private int lastMagicXp;
 	private int lastNonDamageMagicTick = Integer.MIN_VALUE;
-	private int lastObservedAnimation = -1;
-	private int lastObservedAnimationFrame = -1;
+	private final AttackAnimationStartDetector animationStartDetector = new AttackAnimationStartDetector();
 
 	@Provides
 	ZeroXpDropsConfig provideConfig(ConfigManager configManager)
@@ -84,8 +83,7 @@ public class ZeroXpDropsPlugin extends Plugin
 		lastHitpointsXp = 0;
 		lastMagicXp = 0;
 		lastNonDamageMagicTick = Integer.MIN_VALUE;
-		lastObservedAnimation = -1;
-		lastObservedAnimationFrame = -1;
+		animationStartDetector.clear();
 	}
 
 	@Subscribe
@@ -103,17 +101,15 @@ public class ZeroXpDropsPlugin extends Plugin
 	{
 		int animation = localPlayer.getAnimation();
 		int animationFrame = localPlayer.getAnimationFrame();
-		boolean restarted = animation != lastObservedAnimation
-			|| animationFrame < lastObservedAnimationFrame;
-		lastObservedAnimation = animation;
-		lastObservedAnimationFrame = animationFrame;
+		AttackAnimationStartDetector.Start start = animationStartDetector.observe(animation, animationFrame);
+		boolean repeatedAnimation = start == AttackAnimationStartDetector.Start.REPEATED_ANIMATION;
 
 		if (AttackAnimationFilter.isNonDamageMagicCast(animation))
 		{
 			lastNonDamageMagicTick = client.getTickCount();
 			return;
 		}
-		if (!restarted || !(localPlayer.getInteracting() instanceof NPC)
+		if (start == AttackAnimationStartDetector.Start.NONE || !(localPlayer.getInteracting() instanceof NPC)
 			|| !AttackAnimationFilter.isAttack(animation) || DefensiveAnimationFilter.isDefensive(animation))
 		{
 			return;
@@ -125,7 +121,7 @@ public class ZeroXpDropsPlugin extends Plugin
 		{
 			int currentCycle = client.getGameCycle();
 			attackMissTracker.attackAnimation(type, client.getTickCount(), currentCycle,
-				currentCycle + XP_EVENT_GRACE_CYCLES, localPlayer.getInteracting());
+				currentCycle + XP_EVENT_GRACE_CYCLES, localPlayer.getInteracting(), repeatedAnimation);
 		}
 	}
 
@@ -153,7 +149,7 @@ public class ZeroXpDropsPlugin extends Plugin
 			{
 				int currentCycle = client.getGameCycle();
 				attackMissTracker.attackAnimation(MissType.MAGIC, client.getTickCount(), currentCycle,
-					currentCycle + XP_EVENT_GRACE_CYCLES, localPlayer.getInteracting());
+					currentCycle + XP_EVENT_GRACE_CYCLES, localPlayer.getInteracting(), false);
 			}
 		}
 	}

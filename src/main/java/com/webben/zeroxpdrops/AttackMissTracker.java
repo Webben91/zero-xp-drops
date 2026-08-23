@@ -12,9 +12,10 @@ final class AttackMissTracker
 	private final Deque<PendingAttack> pending = new ArrayDeque<>();
 	private int lastHitpointsXpTick = Integer.MIN_VALUE;
 
-	boolean attackAnimation(MissType type, int currentTick, int currentCycle, int resolveCycle, Object target)
+	boolean attackAnimation(MissType type, int currentTick, int currentCycle, int resolveCycle,
+		Object target, boolean repeatedAnimation)
 	{
-		if (!isSupported(type) || target == null || wasConfirmedThisTick(currentTick))
+		if (!isSupported(type) || target == null || wasRecentlyConfirmed(currentTick, repeatedAnimation))
 		{
 			return false;
 		}
@@ -101,9 +102,10 @@ final class AttackMissTracker
 		return null;
 	}
 
-	private boolean wasConfirmedThisTick(int currentTick)
+	private boolean wasRecentlyConfirmed(int currentTick, boolean repeatedAnimation)
 	{
-		return lastHitpointsXpTick == currentTick;
+		long tickDifference = (long) currentTick - lastHitpointsXpTick;
+		return tickDifference == 0 || repeatedAnimation && tickDifference == 1;
 	}
 
 	private static boolean isSupported(MissType type)
