@@ -35,6 +35,18 @@ public class AttackMissTrackerTest
 	}
 
 	@Test
+	public void blockedHitpointsXpDropCancelsAttack()
+	{
+		AttackMissTracker tracker = new AttackMissTracker();
+		tracker.attackAnimation(MissType.MAGIC, 20, 200, 204, new Object(), false);
+
+		// FakeXpDrop is routed through the same successful Hitpoints-XP path.
+		tracker.hitpointsXpReceived(20, 202);
+		assertTrue(tracker.pollMisses(204).isEmpty());
+		assertEquals(0, tracker.size());
+	}
+
+	@Test
 	public void fastConsecutiveAttacksRemainSeparate()
 	{
 		AttackMissTracker tracker = new AttackMissTracker();

@@ -9,6 +9,7 @@ import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ClientTick;
+import net.runelite.api.events.FakeXpDrop;
 import net.runelite.api.events.StatChanged;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -51,8 +52,6 @@ public class ZeroXpDropsPlugin extends Plugin
 	private MissType activeMissType = MissType.UNSUPPORTED;
 	private final AttackMissTracker attackMissTracker = new AttackMissTracker();
 	private int lastHitpointsXp;
-	private int lastMagicXp;
-	private int lastNonDamageMagicTick = Integer.MIN_VALUE;
 	private final AttackAnimationStartDetector animationStartDetector = new AttackAnimationStartDetector();
 
 	@Provides
@@ -67,7 +66,6 @@ public class ZeroXpDropsPlugin extends Plugin
 		overlayManager.add(overlay);
 		overlayManager.add(sceneOverlay);
 		lastHitpointsXp = client.getSkillExperience(Skill.HITPOINTS);
-		lastMagicXp = client.getSkillExperience(Skill.MAGIC);
 	}
 
 	@Override
@@ -81,8 +79,6 @@ public class ZeroXpDropsPlugin extends Plugin
 		activeTarget = null;
 		activeMissType = MissType.UNSUPPORTED;
 		lastHitpointsXp = 0;
-		lastMagicXp = 0;
-		lastNonDamageMagicTick = Integer.MIN_VALUE;
 		animationStartDetector.clear();
 	}
 
@@ -106,7 +102,6 @@ public class ZeroXpDropsPlugin extends Plugin
 
 		if (AttackAnimationFilter.isNonDamageMagicCast(animation))
 		{
-			lastNonDamageMagicTick = client.getTickCount();
 			return;
 		}
 		if (start == AttackAnimationStartDetector.Start.NONE || !(localPlayer.getInteracting() instanceof NPC)
@@ -137,20 +132,18 @@ public class ZeroXpDropsPlugin extends Plugin
 				attackMissTracker.hitpointsXpReceived(client.getTickCount(), client.getGameCycle());
 			}
 		}
-		else if (event.getSkill() == Skill.MAGIC)
+	}
+
+	@Subscribe
+	public void onFakeXpDrop(FakeXpDrop event)
+	{
+		// RuneLite emits this when the game displays XP without changing the stored
+		// total, such as capped Hitpoints XP or targets with blocked XP rewards.
+		// Only Hitpoints confirms damage; Magic XP alone can also be a splash.
+		if (event.getSkill() == Skill.HITPOINTS
+			&& event.getXp() >= Math.max(1, config.minimumValidXpDrop()))
 		{
-			int gained = event.getXp() - lastMagicXp;
-			lastMagicXp = event.getXp();
-			Player localPlayer = client.getLocalPlayer();
-			if (gained > 0 && config.showMagic() && localPlayer != null
-				&& lastNonDamageMagicTick != client.getTickCount()
-				&& !AttackAnimationFilter.isNonDamageMagicCast(localPlayer.getAnimation())
-				&& localPlayer.getInteracting() instanceof NPC)
-			{
-				int currentCycle = client.getGameCycle();
-				attackMissTracker.attackAnimation(MissType.MAGIC, client.getTickCount(), currentCycle,
-					currentCycle + XP_EVENT_GRACE_CYCLES, localPlayer.getInteracting(), false);
-			}
+			attackMissTracker.hitpointsXpReceived(client.getTickCount(), client.getGameCycle());
 		}
 	}
 
