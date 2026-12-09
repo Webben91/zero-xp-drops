@@ -6,6 +6,7 @@ import net.runelite.api.Prayer;
 
 final class PrayerColorResolver
 {
+	private static final int PRAYER_ZEAL_VARBIT = 16577;
 	private static final Prayer[] MELEE_PRAYERS =
 	{
 		Prayer.BURST_OF_STRENGTH, Prayer.CLARITY_OF_THOUGHT,
@@ -40,7 +41,9 @@ final class PrayerColorResolver
 		}
 
 		Prayer[] stylePrayers = prayersFor(type);
-		if (!hasActive(client, stylePrayers) && !hasActive(client, ALL_STYLE_PRAYERS))
+		boolean zealActive = type == MissType.MELEE
+			&& client.getVarbitValue(PRAYER_ZEAL_VARBIT) != 0;
+		if (!zealActive && !hasActive(client, stylePrayers) && !hasActive(client, ALL_STYLE_PRAYERS))
 		{
 			return config.textColor();
 		}
